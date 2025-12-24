@@ -1,0 +1,22 @@
+{
+  "name": "bing-ctr-framework-v2025",
+  "version": "1.0.0",
+  "description": "A high-frequency Bing CTR and Indexing framework.",
+  "main": "engine.js",
+  "scripts": {
+    "start": "node engine.js"
+  },
+  "keywords": [
+    "playwright",
+    "automation",
+    "bing",
+    "stealth"
+  ],
+  "author": "Principal Full-Stack Automation Architect",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "playwright": "^1.40.1",
+    "playwright-extra": "^4.3.6",
+    "puppeteer-extra-plugin-stealth": "^2.11.2"
+  }
+}

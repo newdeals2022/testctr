@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Command Center v2025</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <style>
+        body { background-color: #1a1a1a; color: #e8e6e3; }
+        .card { background-color: #2c2c2c; border: 1px solid #444; }
+        .terminal {
+            background-color: #101010;
+            color: #00ff41;
+            font-family: 'SF Mono', 'Courier New', monospace;
+            font-size: 0.85rem;
+            height: 450px;
+            overflow-y: scroll;
+            border: 1px solid #444;
+            padding: 15px;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .form-label { font-weight: 500; }
+        .progress { height: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid py-4">
+    <header class="text-center mb-4">
+        <h1 class="display-5 fw-bold">Command Center <span class="text-primary">v2025</span></h1>
+        <p class="lead text-secondary">Bing CTR & Indexing Automation</p>
+    </header>
+
+    <div class="row">
+        <!-- Left Column: Controls -->
+        <div class="col-lg-4">
+            <div class="card mb-4">
+                <h5 class="card-header"><i class="bi bi-bullseye"></i> Targeting</h5>
+                <div class="card-body">
+                    <form id="missionForm">
+                        <div class="mb-3">
+                            <label for="keyword" class="form-label">Keyword</label>
+                            <input type="text" class="form-control" id="keyword" required value="best stealth browser automation">
+                        </div>
+                        <div class="mb-3">
+                            <label for="target_url" class="form-label">Parasite URL</label>
+                            <input type="text" class="form-control" id="target_url" required value="github.com/berstend">
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card mb-4">
+                <h5 class="card-header"><i class="bi bi-sliders"></i> Behavioral Settings</h5>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="minDwell" class="form-label">Min Dwell (s)</label>
+                            <input type="number" class="form-control" id="minDwell" value="60">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="maxDwell" class="form-label">Max Dwell (s)</label>
+                            <input type="number" class="form-control" id="maxDwell" value="120">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                            <label for="minScroll" class="form-label">Min Scroll (ms)</label>
+                            <input type="number" class="form-control" id="minScroll" value="500">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="maxScroll" class="form-label">Max Scroll (ms)</label>
+                            <input type="number" class="form-control" id="maxScroll" value="2000">
+                        </div>
+                    </div>
+                </div>
+            </div>
+             <div class="card mb-4">
+                <h5 class="card-header"><i class="bi bi-clock-history"></i> Scheduler</h5>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6 mb-3">
+                             <label for="frequency" class="form-label">Missions / hr</label>
+                             <input type="number" class="form-control" id="frequency" placeholder="e.g., 4" value="1">
+                        </div>
+                        <div class="col-6 mb-3">
+                            <label for="startDelay" class="form-label">Start Delay (min)</label>
+                            <input type="number" class="form-control" id="startDelay" placeholder="e.g., 5" value="0">
+                        </div>
+                    </div>
+                    <div class="d-grid gap-2">
+                        <button type="button" id="startMissionBtn" class="btn btn-primary"><i class="bi bi-rocket-launch"></i> Start Mission(s)</button>
+                        <button type="button" id="stopMissionBtn" class="btn btn-danger" disabled><i class="bi bi-stop-circle"></i> Stop Scheduler</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Logs & Status -->
+        <div class="col-lg-8">
+            <div class="card">
+                <h5 class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-terminal"></i> Live Terminal</span>
+                    <span class="badge bg-secondary" id="proxyStatus">Proxies: Loading...</span>
+                </h5>
+                <div class="card-body">
+                    <pre id="log" class="terminal">Awaiting mission start...</pre>
+                    <div class="mt-2">
+                        <label for="missionProgress" class="form-label">Dwell Time Progress</label>
+                        <div class="progress">
+                            <div id="missionProgressBar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- Element Refs ---
+    const getEl = id => document.getElementById(id);
+    const logEl = getEl('log');
+    const proxyStatusEl = getEl('proxyStatus');
+    const startBtn = getEl('startMissionBtn');
+    const stopBtn = getEl('stopMissionBtn');
+    const progressBar = getEl('missionProgressBar');
+
+    // --- State ---
+    let logFile = null;
+    let logInterval = null;
+    let schedulerInterval = null;
+
+    // --- Core Functions ---
+    const launchMission = () => {
+        logEl.textContent = 'Launching new mission...';
+        if (logInterval) clearInterval(logInterval);
+        resetProgressBar();
+
+        const payload = {
+            keyword: getEl('keyword').value,
+            target_url: getEl('target_url').value,
+            minDwell: getEl('minDwell').value,
+            maxDwell: getEl('maxDwell').value,
+            minScroll: getEl('minScroll').value,
+            maxScroll: getEl('maxScroll').value,
+        };
+
+        fetch('controller.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.status === 'success') {
+                logFile = data.logFile;
+                logInterval = setInterval(fetchLog, 1500);
+            } else {
+                logEl.textContent = `Launch Error: ${data.message}`;
+            }
+        })
+        .catch(err => logEl.textContent = `Network Error: ${err.message}`);
+    };
+
+    const fetchLog = () => {
+        if (!logFile) return;
+        fetch(`controller.php?log=${logFile}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'error') {
+                    logEl.textContent = data.message;
+                    clearInterval(logInterval);
+                    return;
+                }
+                if (data.log) {
+                    logEl.textContent = data.log;
+                    logEl.scrollTop = logEl.scrollHeight;
+
+                    // Check for DWELL_TIME to start progress bar
+                    const dwellMatch = data.log.match(/DWELL_TIME:(\d+)/);
+                    if (dwellMatch && progressBar.style.width === '0%') {
+                        const dwellSeconds = parseInt(dwellMatch[1], 10);
+                        animateProgressBar(dwellSeconds);
+                    }
+                    
+                    if (data.log.includes('Session closed')) {
+                        clearInterval(logInterval);
+                    }
+                }
+            });
+    };
+
+    const fetchProxyStatus = () => {
+        fetch('controller.php?status=true')
+            .then(res => res.json())
+            .then(data => {
+                proxyStatusEl.textContent = (data.status === 'success')
+                    ? `Proxies: ${data.active_proxies}/${data.total_proxies} Online`
+                    : 'Proxies: Error';
+            });
+    };
+    
+    // --- UI Helpers ---
+    const animateProgressBar = (duration) => {
+        let startTime = Date.now();
+        const updateProgress = () => {
+            const elapsedTime = (Date.now() - startTime) / 1000;
+            const percentage = Math.min((elapsedTime / duration) * 100, 100);
+            progressBar.style.width = `${percentage}%`;
+            progressBar.textContent = `${Math.round(percentage)}%`;
+            if (percentage < 100) {
+                requestAnimationFrame(updateProgress);
+            }
+        };
+        requestAnimationFrame(updateProgress);
+    };
+    
+    const resetProgressBar = () => {
+        progressBar.style.width = '0%';
+        progressBar.textContent = ''
+    }
+
+    // --- Event Listeners ---
+    startBtn.addEventListener('click', () => {
+        const frequency = parseInt(getEl('frequency').value, 10);
+        const startDelay = parseInt(getEl('startDelay').value, 10) * 60000; // to ms
+
+        logEl.textContent = `Scheduler armed. Starting first mission in ${startDelay / 60000} minutes...`;
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
+
+        setTimeout(() => {
+            launchMission(); // Launch immediate first mission
+            if (frequency > 0) {
+                const interval = (3600 / frequency) * 1000;
+                schedulerInterval = setInterval(launchMission, interval);
+                logEl.textContent += `\nScheduler active. Next mission in ${interval / 60000} minutes.`;
+            } else {
+                 // If no frequency, re-enable button after single run
+                 setTimeout(() => {
+                    startBtn.disabled = false;
+                    stopBtn.disabled = true;
+                 }, 2000);
+            }
+        }, startDelay);
+    });
+
+    stopBtn.addEventListener('click', () => {
+        if (schedulerInterval) {
+            clearInterval(schedulerInterval);
+            schedulerInterval = null;
+        }
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+        logEl.textContent += '\n\nScheduler stopped by user.';
+    });
+
+    // --- Initial Load ---
+    fetchProxyStatus();
+    fetch(`controller.php`).then(res => res.json()).then(data => {
+        if(data.latest_log) {
+            logFile = data.latest_log;
+            fetchLog();
+        }
+    });
+});
+</script>
+
+</body>
+</html>
